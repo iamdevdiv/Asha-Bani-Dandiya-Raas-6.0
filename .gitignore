@@ -37,6 +37,7 @@ yarn-error.log*
 /stall-layout/
 /assets/
 /carousel/
+/public/images/carousel/
 /images/
 test-e2e.mjs
 *.docx
