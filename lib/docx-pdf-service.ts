@@ -1,9 +1,3 @@
-import fs from 'fs';
-import path from 'path';
-import { Readable } from 'stream';
-import PizZip from 'pizzip';
-import Docxtemplater from 'docxtemplater';
-
 export interface PassGenerationInput {
   stallNumber: string;
   bookerName: string;
@@ -15,100 +9,7 @@ export interface PassGenerationInput {
 }
 
 export interface PassGenerationResult {
-  docxBuffer: Buffer | null;
-  pdfBuffer: Buffer | null;
   image1080DataUrl: string;
-  methodUsed: 'adobe_services' | 'server_render_pipeline';
-}
-
-/**
- * Replaces {{stall_number}} in reference/stall_booked.docx
- */
-export async function populateStallDocx(stallNumber: string): Promise<Buffer> {
-  const templatePath = path.join(process.cwd(), 'assets', 'templates', 'stall_booked.docx');
-
-  if (!fs.existsSync(templatePath)) {
-    throw new Error('stall_booked.docx template file not found in assets/templates.');
-  }
-
-  const content = fs.readFileSync(templatePath, 'binary');
-  const zip = new PizZip(content);
-
-  const doc = new Docxtemplater(zip, {
-    paragraphLoop: true,
-    linebreaks: true,
-    delimiters: { start: '{{', end: '}}' },
-  });
-
-  doc.render({
-    stall_number: stallNumber,
-    STALL_NUMBER: stallNumber,
-    stall: stallNumber,
-  });
-
-  const buffer = doc.getZip().generate({
-    type: 'nodebuffer',
-    compression: 'DEFLATE',
-  });
-
-  return buffer;
-}
-
-/**
- * Attempts Adobe PDF Services API conversion if credentials are provided
- */
-export async function convertDocxToPdfWithAdobe(docxBuffer: Buffer): Promise<Buffer | null> {
-  const clientId = process.env.ADOBE_CLIENT_ID;
-  const clientSecret = process.env.ADOBE_CLIENT_SECRET;
-
-  if (!clientId || !clientSecret || clientId === 'your_adobe_client_id') {
-    return null;
-  }
-
-  try {
-    // Dynamic import to support environment without blocking on optional native modules
-    const pdfServicesSDK = await import('@adobe/pdfservices-node-sdk');
-    const {
-      ServicePrincipalCredentials,
-      PDFServices,
-      CreatePDFJob,
-      CreatePDFParams,
-      CreatePDFTarget,
-      MIMEType,
-    } = pdfServicesSDK as any;
-
-    if (ServicePrincipalCredentials && PDFServices) {
-      const credentials = new ServicePrincipalCredentials({
-        clientId,
-        clientSecret,
-      });
-
-      const pdfServices = new PDFServices({ credentials });
-      const readStream = Readable.from(docxBuffer);
-      const inputAsset = await pdfServices.upload({
-        readStream,
-        mimeType: MIMEType.DOCX,
-      });
-
-      const job = new CreatePDFJob({ inputAsset });
-      const pollingURL = await pdfServices.submit({ job });
-      const pdfServicesResponse = await pdfServices.getJobResult({
-        pollingURL,
-        resultType: CreatePDFTarget,
-      });
-
-      const resultAsset = pdfServicesResponse.result.asset;
-      const streamAsset = await pdfServices.getContent({ asset: resultAsset });
-      const chunks: Buffer[] = [];
-      for await (const chunk of streamAsset.readStream) {
-        chunks.push(chunk);
-      }
-      return Buffer.concat(chunks);
-    }
-  } catch (err) {
-    console.warn('Adobe PDF Services conversion attempt notice:', err);
-  }
-  return null;
 }
 
 /**
@@ -259,29 +160,12 @@ export function generate1080x1080PassImage(input: PassGenerationInput): string {
 }
 
 /**
- * Master generator function handling DOCX replacement and 1080x1080 pass creation
+ * Master generator function for 1080x1080 stall pass creation
  */
 export async function generateBookingConfirmationPackage(input: PassGenerationInput): Promise<PassGenerationResult> {
-  let docxBuffer: Buffer | null = null;
-  let pdfBuffer: Buffer | null = null;
-  let methodUsed: 'adobe_services' | 'server_render_pipeline' = 'server_render_pipeline';
-
-  try {
-    docxBuffer = await populateStallDocx(input.stallNumber);
-    pdfBuffer = await convertDocxToPdfWithAdobe(docxBuffer);
-    if (pdfBuffer) {
-      methodUsed = 'adobe_services';
-    }
-  } catch (err) {
-    console.warn('Docx template processing notice:', err);
-  }
-
   const image1080DataUrl = generate1080x1080PassImage(input);
 
   return {
-    docxBuffer,
-    pdfBuffer,
     image1080DataUrl,
-    methodUsed,
   };
 }

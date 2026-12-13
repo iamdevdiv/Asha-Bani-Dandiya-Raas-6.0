@@ -24,7 +24,7 @@ The platform manages public event registration, ticket sales, exhibitor stall bo
 - **UI**: React 19, Mantine 9 (`@mantine/core`, `@mantine/dates`, `@mantine/carousel`, `@mantine/modals`, `@mantine/notifications`), Tabler Icons
 - **Database**: PostgreSQL with Prisma 6 ORM, plus a local JSON fallback store in `.data/` for standalone development
 - **Payments**: Razorpay Node.js SDK
-- **Pass and QR Generation**: `qrcode`, `jsqr`, `html2canvas`, `docxtemplater`, `pizzip`
+- **Pass and QR Generation**: `qrcode`, `jsqr`, `html2canvas`
 - **Authentication**: JWT sessions stored in HTTP-only cookies with `bcryptjs` password hashing
 - **SMS**: TextBee gateway API
 

@@ -142,7 +142,6 @@ export async function POST(req: NextRequest) {
       bookingNumber: booking.bookingNumber,
       qrCodeDataUrl,
       image1080DataUrl: docxPackage.image1080DataUrl,
-      methodUsed: docxPackage.methodUsed,
     });
   } catch (error: any) {
     console.error('Error in POST /api/stalls/verify-payment:', error);
